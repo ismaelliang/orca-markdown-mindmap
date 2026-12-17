@@ -121,7 +121,7 @@ export class MarkmapView {
     this.hooks.onEmpty(false)
     this.hooks.onStats({
       ...countTree(result.root),
-      title: result.frontmatter?.title?.trim() || labelOf(result.root) || 'Markmap'
+      title: result.frontmatter?.title?.trim() || labelOf(result.root) || 'Mindmap'
     })
 
     const { options, initialExpandLevel } = this.optionsFor(frontmatter)

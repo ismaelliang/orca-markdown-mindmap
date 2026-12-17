@@ -1,31 +1,31 @@
 {
   "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
   "manifestVersion": 2,
-  "id": "markmap",
-  "name": "Markmap",
-  "version": "0.1.0",
-  "description": "Turn Markdown into an interactive Markmap mind map: pan, zoom, fold branches and search nodes.",
+  "id": "markdown-mindmap",
+  "name": "Orca Markdown Mindmap",
+  "version": "0.1.1",
+  "description": "View Markdown files as an interactive mind map in Orca: pan, zoom, fold branches and search nodes.",
   "author": {
     "name": "Nat Liang",
     "url": "https://github.com/ismaelliang"
   },
-  "repository": "https://github.com/ismaelliang/markmap-visual",
+  "repository": "https://github.com/ismaelliang/orca-markdown-mindmap",
   "license": "MIT",
   "icon": "images/icon.png",
   "cover": {
     "path": "images/cover.png",
-    "alt": "Markmap for Orca: a Markdown launch plan rendered as an interactive mind map in light and dark themes"
+    "alt": "Orca Markdown Mindmap: a Markdown launch plan rendered as an interactive mind map in light and dark themes"
   },
   "screenshots": [
     {
       "path": "images/screenshot-light.png",
-      "alt": "A Chinese launch plan with headings, lists, a table, a task list and a code block shown as a colorful Markmap mind map on a light canvas",
+      "alt": "An English launch plan with headings, lists, a table, a task list and a code block shown as a colorful mind map on a light canvas",
       "caption": "Headings, lists, tables, task lists, code blocks and links become interactive nodes",
       "theme": "light"
     },
     {
       "path": "images/screenshot-dark.png",
-      "alt": "Expanded reading notes shown as a Markmap mind map on a dark canvas with custom branch colors",
+      "alt": "Expanded English reading notes shown as a mind map on a dark canvas with custom branch colors",
       "caption": "Branch colors follow Orca light and dark themes; front matter can define its own palette",
       "theme": "dark"
     }
@@ -38,8 +38,8 @@
   "contributes": {
     "customEditors": [
       {
-        "id": "markmap",
-        "title": "Markmap",
+        "id": "mindmap",
+        "title": "Mindmap",
         "icon": "images/icon.png",
         "extensions": [
           ".md",

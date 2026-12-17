@@ -143,7 +143,7 @@ async function boot(): Promise<void> {
   const $ = <T extends Element>(name: string): T => {
     const node = app.querySelector<T>(`[data-ref="${name}"]`)
     if (!node) {
-      throw new Error(`Markmap editor is missing its "${name}" element`)
+      throw new Error(`Mindmap editor is missing its "${name}" element`)
     }
     return node
   }

@@ -1,30 +1,31 @@
-# Markmap for Orca
+# Orca Markdown Mindmap
 
-**English:** Markmap for Orca turns Markdown files into an interactive [Markmap](https://markmap.js.org/) mind map right inside Orca: pan and zoom, fold branches, search nodes, and follow Orca's light and dark themes. It is an unofficial community plugin built on `markmap-lib` + `markmap-view` 0.18.13; all assets (including KaTeX fonts and code highlighting) ship offline, with no network access and no capabilities.
+**English:** Orca Markdown Mindmap turns `.md` files into an interactive [Markmap](https://markmap.js.org/) mind map right inside Orca: pan and zoom, fold branches, search nodes, and follow Orca's light and dark themes. It is an unofficial community plugin built on `markmap-lib` + `markmap-view` 0.18.13; all assets (including KaTeX fonts and code highlighting) ship offline, with no network access and no capabilities.
 
-[Open in Orca](https://orca.dev/plugins/ismaelliang.markmap?catalog=community) · [Source on GitHub](https://github.com/ismaelliang/markmap-visual)
+[Open in Orca](https://orca.dev/plugins/ismaelliang.markdown-mindmap?catalog=community) · [Source on GitHub](https://github.com/ismaelliang/orca-markdown-mindmap)
 
-![Markmap for Orca cover](images/cover.png)
+![Orca Markdown Mindmap cover](images/cover.png)
 
-![Atlas example in light theme](images/screenshot-light.png)
+![English launch plan example in light theme](images/screenshot-light.png)
 
 ![DDIA reading notes in dark theme](images/screenshot-dark.png)
 
-> 截图展示的是 Markmap 编辑器内容区域；实际配色、字体和边框跟随你当前的 Orca 主题。
+> 截图为英文界面与英文示例文档；插件界面同时支持简体中文与英文（跟随 `orca.locale`），配色、字体和边框跟随当前 Orca 主题。
 
 ## 安装
 
-- **社区目录**：Orca → 设置 → 插件，搜索 **Markmap**（作者 `ismaelliang`），或点击 [Open in Orca](https://orca.dev/plugins/ismaelliang.markmap?catalog=community)。
-- **命令行**：`orca plugin install ismaelliang.markmap`（从社区目录）或 `orca plugin install ismaelliang/markmap-visual`（从 Git 仓库，自动选最新的 `vX.Y.Z` tag）。
+- **社区目录**：Orca → 设置 → 插件，搜索 **Orca Markdown Mindmap**（作者 `ismaelliang`），或点击 [Open in Orca](https://orca.dev/plugins/ismaelliang.markdown-mindmap?catalog=community)。
+- **命令行**：`orca plugin install ismaelliang.markdown-mindmap`（从社区目录）或 `orca plugin install ismaelliang/orca-markdown-mindmap`（从 Git 仓库，自动选最新的 `vX.Y.Z` tag）。
 - 需要 **Orca 桌面应用 1.4.248 及以上**（使用 `"frame": "isolated"` 隔离帧；浏览器客户端或关闭隔离帧时会回退到 Source）。
 
 ## 怎么打开
 
-- **`.md` / `.markdown`**：这两类是 Orca 自带的核心文件类型，默认用 Source 打开。点击编辑器右上角的视图切换，选择 **Markmap** 即可。
-- **`.markmap.md` / `.mm.md`**：后缀更长且不属于核心类型，会**默认用 Markmap 打开**。如果希望某个文件一打开就是思维导图，用它命名即可。
-- 两个可直接试用的示例在 [`examples/`](examples)：
-  - `examples/atlas-launch.md`：52 个节点、5 层，包含嵌套标题/列表、表格、任务列表、代码块、链接。
-  - `examples/reading-notes.markmap.md`：演示 front matter 配置（自定义配色、`initialExpandLevel: 2`、`maxWidth`），并且因为后缀会直接以 Markmap 打开。
+- **`.md` / `.markdown`**：这两类是 Orca 自带的核心文件类型，默认用 Source 打开。点击编辑器右上角的视图切换，选择 **Mindmap** 即可。
+- **`.markmap.md` / `.mm.md`**：后缀更长且不属于核心类型，会**默认用思维导图（Mindmap）打开**。如果希望某个文件一打开就是思维导图，用它命名即可。
+- 可直接试用的示例在 [`examples/`](examples)：
+  - `examples/atlas-launch-en.md`：英文发布计划，52 个节点、5 层，包含嵌套标题/列表、表格、任务列表、代码块、链接。
+  - `examples/atlas-launch.md`：同内容的中文版。
+  - `examples/reading-notes.markmap.md`：英文读书笔记，演示 front matter 配置（自定义配色、`initialExpandLevel: 2`、`maxWidth`），并且因为后缀会直接以思维导图打开。
 
 ## 交互
 
@@ -52,7 +53,7 @@
 
 其他行为：
 
-- **实时同步**：在 Source 视图或磁盘上修改文件，Markmap 会在约 160ms 防抖后重绘，并按“从根到节点的标题链”保留已有分支的折叠/展开状态；新分支使用 front matter 的 `initialExpandLevel`（默认全部展开）。
+- **实时同步**：在 Source 视图或磁盘上修改文件，编辑器会在约 160ms 防抖后重绘，并按“从根到节点的标题链”保留已有分支的折叠/展开状态；新分支使用 front matter 的 `initialExpandLevel`（默认全部展开）。
 - **主题**：监听 `orca.on('theme')`，在浅色/深色切换时重新推导分支配色与根节点颜色；背景、浮层、文字、边框全部使用 `--orca-*` 变量。
 - **空文档**：空文件（或只有不带 `title` 的 front matter）时显示引导卡片；重新有内容后自动恢复。
 - **错误**：渲染失败时显示错误卡片与错误信息，下一次文件变化时自动重试。
@@ -88,7 +89,7 @@ markmap:
 - 为了在编辑器中更易读，默认值做了少量覆盖：`maxWidth: 320`、`fitRatio: 0.9`、`maxInitialScale: 1.1`、`duration: 380`、`colorFreezeLevel: 2`（未在 front matter 指定时）。
 
 Markdown 结构就是 markmap 的规则：标题（`#`–`######`）和列表项成为节点；表格、围栏代码块、独立图片作为所在标题的子节点。
-上游 `markmap-html-parser` 对同一父节点下混排“列表 + 表格/代码块”只保留后出现的一类，所以请把表格、代码块放在各自的小标题下（参考 `examples/atlas-launch.md`）。
+上游 `markmap-html-parser` 对同一父节点下混排“列表 + 表格/代码块”只保留后出现的一类，所以请把表格、代码块放在各自的小标题下（参考 `examples/atlas-launch-en.md`）。
 
 ## 权限、隐私与兼容性
 
@@ -125,7 +126,7 @@ tools/                      构建脚本与依赖（node_modules 不入库）
 ```sh
 orca plugin validate .
 orca plugin dev load .        # 首次会打印权限与 --approve <fingerprint>，确认后重跑
-orca plugin open local.markmap --editor "$PWD/examples/atlas-launch.md"
+orca plugin open local.markdown-mindmap --editor "$PWD/examples/atlas-launch-en.md"
 ```
 
 `editor/*.ts` 由 Orca 直接转译加载，不需要构建。只有升级 markmap/KaTeX 或修改 `tools/markmap-entry.ts` 时才需要重新生成 `editor/vendor/`：
@@ -148,11 +149,11 @@ orca plugin validate .
 orca plugin inspect .                    # 查看贡献点、权限与内容哈希
 ```
 
-`orca plugin shot --editor` 可能在 markmap 首帧动画完成前截图而得到空画布，确认效果请用 `orca plugin open` 打开真实窗口。本仓库的交互测试（缩放/平移、折叠、递归折叠、搜索跳转与展开、实时更新保留折叠、主题切换、空状态、链接、KaTeX、窄面板、中英文）在模拟 Orca frame API 与 CSP 的无头 Chromium 预览页中完成，并在 Orca 1.4.311 桌面端确认实际渲染正常。
+`orca plugin shot --editor` 可能在首帧动画完成前截图而得到空画布，确认效果请用 `orca plugin open` 打开真实窗口。本仓库的交互测试（缩放/平移、折叠、递归折叠、搜索跳转与展开、实时更新保留折叠、主题切换、空状态、链接、KaTeX、窄面板、中英文）在模拟 Orca frame API 与 CSP 的无头 Chromium 预览页中完成，并在 Orca 1.4.311 桌面端确认实际渲染正常。
 
 ## 已知限制
 
-- 只读可视化：编辑请用 Orca 的 Source 视图或外部编辑器；Markmap 视图不会写回文件，也没有节点级编辑。
+- 只读可视化：编辑请用 Orca 的 Source 视图或外部编辑器；思维导图视图不会写回文件，也没有节点级编辑。
 - 远程图片与相对路径图片不会加载：编辑器拿不到文件路径，隔离帧也不能联网；`data:` 图片可以正常显示。
 - `.md` 受 Orca 规则限制只能作为视图切换选项；想要默认打开请使用 `.markmap.md` 或 `.mm.md`。
 - 仅在桌面应用的隔离帧中运行；浏览器客户端或关闭隔离帧时会回退到 Source。
@@ -161,4 +162,4 @@ orca plugin inspect .                    # 查看贡献点、权限与内容哈�
 
 - 本项目代码以 [MIT License](LICENSE) 发布。
 - 打包的第三方组件与许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-- 本项目是社区非官方插件，与 Markmap 项目及 Orca 团队均无隶属或背书关系；“Markmap” 指所用的开源思维导图格式与库。
+- 本项目是社区非官方插件，与 Markmap 项目及 Orca 团队均无隶属或背书关系；“Markmap” 指所用的开源思维导图库与格式，插件本身名为 **Orca Markdown Mindmap**。

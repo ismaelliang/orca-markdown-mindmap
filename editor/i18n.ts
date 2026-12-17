@@ -5,8 +5,8 @@ type Message = string | ((vars: Vars) => string)
 
 const MESSAGES: Record<Lang, Record<string, Message>> = {
   en: {
-    svgLabel: 'Markmap mind map',
-    toolbarLabel: 'Markmap toolbar',
+    svgLabel: 'Markdown mind map',
+    toolbarLabel: 'Mindmap toolbar',
     stats: (v) => `${v.nodes} ${Number(v.nodes) === 1 ? 'node' : 'nodes'} · depth ${v.depth}`,
     searchHint: 'Search nodes (Ctrl/⌘+F)',
     searchPlaceholder: 'Search nodes…',
@@ -29,12 +29,12 @@ const MESSAGES: Record<Lang, Record<string, Message>> = {
       'Add Markdown headings or lists in the Source view — the map updates as the file changes.',
     emptySampleLabel: 'For example',
     emptySample: '# Topic\n## Branch\n### Point\n- Detail',
-    errorTitle: "Couldn't render this Markmap",
+    errorTitle: "Couldn't render this mind map",
     errorBody: 'Check the Markdown; this view retries when the file changes.'
   },
   zh: {
-    svgLabel: 'Markmap 思维导图',
-    toolbarLabel: 'Markmap 工具栏',
+    svgLabel: 'Markdown 思维导图',
+    toolbarLabel: '思维导图工具栏',
     stats: (v) => `${v.nodes} 个节点 · ${v.depth} 层`,
     searchHint: '搜索节点 (Ctrl/⌘+F)',
     searchPlaceholder: '搜索节点…',
@@ -56,7 +56,7 @@ const MESSAGES: Record<Lang, Record<string, Message>> = {
     emptyBody: '在 Source 视图中添加 Markdown 标题或列表，这里会随文件内容自动更新。',
     emptySampleLabel: '例如',
     emptySample: '# 主题\n## 分支\n### 要点\n- 细节',
-    errorTitle: '无法渲染这个 Markmap',
+    errorTitle: '无法渲染这个思维导图',
     errorBody: '请检查 Markdown 内容，修正后这里会自动重试。'
   }
 }

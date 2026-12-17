@@ -1,7 +1,7 @@
 {
-  "name": "markmap-visual-tools",
+  "name": "orca-markdown-mindmap-tools",
   "private": true,
-  "description": "Build tooling for the Markmap Orca plugin: bundles markmap-lib + markmap-view into editor/vendor.",
+  "description": "Build tooling for Orca Markdown Mindmap: bundles markmap-lib + markmap-view into editor/vendor.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
