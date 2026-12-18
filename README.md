@@ -1,10 +1,10 @@
-# Orca Markdown Mindmap
+# Markdown Mindmap for Orca
 
-**English:** Orca Markdown Mindmap turns `.md` files into an interactive [Markmap](https://markmap.js.org/) mind map right inside Orca: pan and zoom, fold branches, search nodes, and follow Orca's light and dark themes. It is an unofficial community plugin built on `markmap-lib` + `markmap-view` 0.18.13; all assets (including KaTeX fonts and code highlighting) ship offline, with no network access and no capabilities.
+**English:** Markdown Mindmap for Orca turns `.md` files into an interactive [Markmap](https://markmap.js.org/) mind map right inside Orca: pan and zoom, fold branches, search nodes, and follow Orca's light and dark themes. It is an unofficial community plugin built on `markmap-lib` + `markmap-view` 0.18.13; all assets (including KaTeX fonts and code highlighting) ship offline, with no network access and no capabilities.
 
 [Open in Orca](https://orca.dev/plugins/ismaelliang.markdown-mindmap?catalog=community) · [Source on GitHub](https://github.com/ismaelliang/orca-markdown-mindmap)
 
-![Orca Markdown Mindmap cover](images/cover.png)
+![Markdown Mindmap for Orca cover](images/cover.png)
 
 ![English launch plan example in light theme](images/screenshot-light.png)
 
@@ -14,7 +14,7 @@
 
 ## 安装
 
-- **社区目录**：Orca → 设置 → 插件，搜索 **Orca Markdown Mindmap**（作者 `ismaelliang`），或点击 [Open in Orca](https://orca.dev/plugins/ismaelliang.markdown-mindmap?catalog=community)。
+- **社区目录**：Orca → 设置 → 插件，搜索 **Markdown Mindmap for Orca**（作者 `ismaelliang`），或点击 [Open in Orca](https://orca.dev/plugins/ismaelliang.markdown-mindmap?catalog=community)。
 - **命令行**：`orca plugin install ismaelliang.markdown-mindmap`（从社区目录）或 `orca plugin install ismaelliang/orca-markdown-mindmap`（从 Git 仓库，自动选最新的 `vX.Y.Z` tag）。
 - 需要 **Orca 桌面应用 1.4.248 及以上**（使用 `"frame": "isolated"` 隔离帧；浏览器客户端或关闭隔离帧时会回退到 Source）。
 
@@ -162,4 +162,4 @@ orca plugin inspect .                    # 查看贡献点、权限与内容哈�
 
 - 本项目代码以 [MIT License](LICENSE) 发布。
 - 打包的第三方组件与许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-- 本项目是社区非官方插件，与 Markmap 项目及 Orca 团队均无隶属或背书关系；“Markmap” 指所用的开源思维导图库与格式，插件本身名为 **Orca Markdown Mindmap**。
+- 本项目是社区非官方插件，与 Markmap 项目及 Orca 团队均无隶属或背书关系；“Markmap” 指所用的开源思维导图库与格式，插件本身名为 **Markdown Mindmap for Orca**。
