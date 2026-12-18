@@ -1,6 +1,6 @@
 # Third-party notices
 
-Markmap for Orca is MIT-licensed (see [LICENSE](LICENSE)). The bundled files under
+MarkBrief for Orca is MIT-licensed (see [LICENSE](LICENSE)). The bundled files under
 `editor/vendor/` include the following open-source packages, built from the versions pinned in
 `tools/package-lock.json`. Their license texts are available in the upstream packages.
 

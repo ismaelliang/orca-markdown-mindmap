@@ -1,7 +1,7 @@
 {
-  "name": "orca-markdown-mindmap-tools",
+  "name": "markbrief-tools",
   "private": true,
-  "description": "Build tooling for Markdown Mindmap for Orca: bundles markmap-lib + markmap-view into editor/vendor.",
+  "description": "Build tooling for MarkBrief for Orca: bundles markmap-lib + markmap-view into editor/vendor.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
