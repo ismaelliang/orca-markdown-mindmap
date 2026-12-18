@@ -3,6 +3,9 @@ import { createT } from './i18n'
 import { STYLES } from './styles'
 import { MarkmapView, type SearchState, type TreeStats, type ViewHooks } from './view'
 import type { ColorScheme } from './options'
+import { buildExportSvg, exportFileName, svgToPngBlob } from './export'
+import type { ExpandLevel } from './model'
+import type { INode } from './vendor/markmap.js'
 
 const ICONS = {
   brand:
@@ -14,16 +17,20 @@ const ICONS = {
   chevronUp: '<path d="m6 15 6-6 6 6"/>',
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
   close: '<path d="M6 6l12 12"/><path d="M18 6 6 18"/>',
-  collapse:
-    '<path d="M4 14h6v6"/><path d="m10 14-7 7"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/>',
-  expand:
-    '<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="M9 21H3v-6"/><path d="m3 21 7-7"/>',
   zoomIn:
     '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6"/><path d="M8 11h6"/>',
   zoomOut: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/>',
   fit:
     '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/>' +
-    '<path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>'
+    '<path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
+  image:
+    '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-4.5-4.5L6 21"/>',
+  code: '<path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/>',
+  copy:
+    '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  listTree:
+    '<path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>'
 } as const
 
 type IconName = keyof typeof ICONS
@@ -55,15 +62,30 @@ const SHELL_TEMPLATE = `
     <button class="mm-btn" data-ref="searchClose" type="button">${iconMarkup('close')}</button>
   </div>
   <span class="mm-sep" aria-hidden="true"></span>
-  <button class="mm-btn" data-ref="expand" type="button">${iconMarkup('expand')}</button>
-  <button class="mm-btn" data-ref="collapse" type="button">${iconMarkup('collapse')}</button>
+  <div class="mm-levels" data-ref="levels" role="group">
+    <button class="mm-level" data-ref="level1" type="button">1</button>
+    <button class="mm-level" data-ref="level2" type="button">2</button>
+    <button class="mm-level" data-ref="level3" type="button">3</button>
+    <button class="mm-level mm-level-all" data-ref="levelAll" type="button"></button>
+  </div>
   <span class="mm-sep" aria-hidden="true"></span>
   <button class="mm-btn" data-ref="zoomOut" type="button">${iconMarkup('zoomOut')}</button>
   <button class="mm-btn mm-zoom" data-ref="zoomReset" type="button"><span data-ref="zoomLabel">100%</span></button>
   <button class="mm-btn" data-ref="zoomIn" type="button">${iconMarkup('zoomIn')}</button>
   <button class="mm-btn" data-ref="fit" type="button">${iconMarkup('fit')}</button>
+  <span class="mm-sep" aria-hidden="true"></span>
+  <button class="mm-btn" data-ref="exportOpen" type="button" aria-haspopup="menu" aria-expanded="false">${iconMarkup('download')}</button>
+</div>
+<div class="mm-menu mm-export-menu" data-ref="exportMenu" role="menu" hidden>
+  <button class="mm-menu-item" data-ref="exportPng" type="button" role="menuitem">${iconMarkup('image')}<span data-ref="exportPngLabel"></span></button>
+  <button class="mm-menu-item" data-ref="exportSvg" type="button" role="menuitem">${iconMarkup('code')}<span data-ref="exportSvgLabel"></span></button>
 </div>
 <div class="mm-hint" data-ref="hint"></div>
+<div class="mm-menu mm-node-menu" data-ref="nodeMenu" role="menu" hidden>
+  <button class="mm-menu-item" data-ref="copyBranch" type="button" role="menuitem">${iconMarkup('copy')}<span data-ref="copyBranchLabel"></span></button>
+  <button class="mm-menu-item" data-ref="copyPath" type="button" role="menuitem">${iconMarkup('listTree')}<span data-ref="copyPathLabel"></span></button>
+</div>
+<div class="mm-toast" data-ref="toast" role="status" aria-live="polite" hidden></div>
 <div class="mm-overlay mm-empty" data-ref="empty" role="status">
   <div class="mm-card">
     <div class="mm-card-icon">${iconMarkup('brand')}</div>
@@ -129,6 +151,65 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+let katexExportCss: Promise<string> | null = null
+
+/**
+ * KaTeX stylesheet with its WOFF2 fonts inlined as data URLs, so exported SVG/PNG files keep
+ * proper math rendering when math nodes are present. Fetched once and cached.
+ */
+function loadKatexExportCss(): Promise<string> {
+  const href = new URL('./vendor/katex/katex.min.css', import.meta.url).href
+  return (async () => {
+    const response = await fetch(href)
+    if (!response.ok) {
+      return ''
+    }
+    let css = await response.text()
+    const fontPattern = /url\((['"]?)(fonts\/[^)'"]+\.woff2)\1\)/g
+    const names = Array.from(new Set(Array.from(css.matchAll(fontPattern), (match) => match[2])))
+    const embedded = new Map<string, string>()
+    await Promise.all(
+      names.map(async (relative) => {
+        const font = await fetch(new URL(relative, href).href)
+        if (!font.ok) {
+          return
+        }
+        const bytes = new Uint8Array(await font.arrayBuffer())
+        let binary = ''
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000))
+        }
+        embedded.set(relative, `data:font/woff2;base64,${btoa(binary)}`)
+      })
+    )
+    css = css.replace(fontPattern, (match, _quote: string, relative: string) => {
+      const data = embedded.get(relative)
+      return data ? `url("${data}")` : match
+    })
+    return css
+  })().catch(() => '')
+}
+
+/** Copy through the user-gesture fallback; navigator.clipboard is denied in Orca's frames. */
+function copyText(text: string): boolean {
+  const area = document.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none'
+  document.body.append(area)
+  area.focus({ preventScroll: true })
+  area.select()
+  area.setSelectionRange(0, area.value.length)
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  area.remove()
+  return ok
+}
+
 async function boot(): Promise<void> {
   ensureStyles()
   // Resolves once Orca sent the theme, locale and first document.
@@ -159,14 +240,29 @@ async function boot(): Promise<void> {
     searchPrev: $<HTMLButtonElement>('searchPrev'),
     searchNext: $<HTMLButtonElement>('searchNext'),
     searchClose: $<HTMLButtonElement>('searchClose'),
-    collapse: $<HTMLButtonElement>('collapse'),
-    expand: $<HTMLButtonElement>('expand'),
+    levels: $<HTMLDivElement>('levels'),
+    level1: $<HTMLButtonElement>('level1'),
+    level2: $<HTMLButtonElement>('level2'),
+    level3: $<HTMLButtonElement>('level3'),
+    levelAll: $<HTMLButtonElement>('levelAll'),
     zoomOut: $<HTMLButtonElement>('zoomOut'),
     zoomReset: $<HTMLButtonElement>('zoomReset'),
     zoomLabel: $<HTMLSpanElement>('zoomLabel'),
     zoomIn: $<HTMLButtonElement>('zoomIn'),
     fit: $<HTMLButtonElement>('fit'),
+    exportOpen: $<HTMLButtonElement>('exportOpen'),
+    exportMenu: $<HTMLDivElement>('exportMenu'),
+    exportPng: $<HTMLButtonElement>('exportPng'),
+    exportPngLabel: $<HTMLSpanElement>('exportPngLabel'),
+    exportSvg: $<HTMLButtonElement>('exportSvg'),
+    exportSvgLabel: $<HTMLSpanElement>('exportSvgLabel'),
     hint: $<HTMLDivElement>('hint'),
+    nodeMenu: $<HTMLDivElement>('nodeMenu'),
+    copyBranch: $<HTMLButtonElement>('copyBranch'),
+    copyBranchLabel: $<HTMLSpanElement>('copyBranchLabel'),
+    copyPath: $<HTMLButtonElement>('copyPath'),
+    copyPathLabel: $<HTMLSpanElement>('copyPathLabel'),
+    toast: $<HTMLDivElement>('toast'),
     empty: $<HTMLDivElement>('empty'),
     emptyTitle: $<HTMLHeadingElement>('emptyTitle'),
     emptyBody: $<HTMLParagraphElement>('emptyBody'),
@@ -179,16 +275,28 @@ async function boot(): Promise<void> {
 
   el.svg.setAttribute('aria-label', t('svgLabel'))
   el.toolbar.setAttribute('aria-label', t('toolbarLabel'))
+  el.levels.setAttribute('aria-label', t('toolbarLabel'))
   labelButton(el.searchOpen, t('searchHint'))
   labelButton(el.searchPrev, t('prevMatch'))
   labelButton(el.searchNext, t('nextMatch'))
   labelButton(el.searchClose, t('clearSearch'))
-  labelButton(el.collapse, t('collapseHint'))
-  labelButton(el.expand, t('expandHint'))
+  labelButton(el.level1, t('level1Hint'))
+  labelButton(el.level2, t('level2Hint'))
+  labelButton(el.level3, t('level3Hint'))
+  labelButton(el.levelAll, t('levelAllHint'))
+  el.levelAll.textContent = t('levelAllLabel')
+  for (const button of [el.level1, el.level2, el.level3, el.levelAll]) {
+    button.setAttribute('aria-pressed', 'false')
+  }
   labelButton(el.zoomOut, t('zoomOut'))
   labelButton(el.zoomIn, t('zoomIn'))
   labelButton(el.fit, t('fit'))
   labelButton(el.zoomReset, t('zoomReset', { percent: 100 }))
+  labelButton(el.exportOpen, t('exportTitle'))
+  el.exportPngLabel.textContent = t('exportPng')
+  el.exportSvgLabel.textContent = t('exportSvg')
+  el.copyBranchLabel.textContent = t('copyBranch')
+  el.copyPathLabel.textContent = t('copyPath')
   el.searchInput.placeholder = t('searchPlaceholder')
   el.searchInput.setAttribute('aria-label', t('searchInputLabel'))
   el.hint.textContent = t(/Mac/i.test(navigator.userAgent) ? 'hintMac' : 'hint')
@@ -225,9 +333,36 @@ async function boot(): Promise<void> {
     }
   }
 
+  let toastTimer = 0
+  const showToast = (message: string, duration = 1900): void => {
+    el.toast.textContent = message
+    el.toast.hidden = false
+    window.clearTimeout(toastTimer)
+    toastTimer = window.setTimeout(() => {
+      el.toast.hidden = true
+    }, duration)
+  }
+
+  const levelButtons: Array<[ExpandLevel, HTMLButtonElement]> = [
+    [1, el.level1],
+    [2, el.level2],
+    [3, el.level3],
+    ['all', el.levelAll]
+  ]
+  const updateLevelUi = (active: ExpandLevel | null): void => {
+    for (const [level, button] of levelButtons) {
+      const on = level === active
+      button.classList.toggle('is-active', on)
+      button.setAttribute('aria-pressed', String(on))
+    }
+  }
+
   const scheme = currentScheme()
-  // Assigned below, once the view exists; the empty-state hook uses it to close an open search box.
+  // Assigned below, once the DOM wiring exists; hooks may fire while or after the view is built.
   let closeSearch = (): void => {}
+  let closeNodeMenu = (): void => {}
+  let closeExportMenu = (): void => {}
+  let menuNode: INode | null = null
   const hooks: ViewHooks = {
     onZoom(scale: number) {
       const percent = Math.round(scale * 100)
@@ -240,10 +375,13 @@ async function boot(): Promise<void> {
       el.chipStats.textContent = t('stats', { nodes: stats.nodes, depth: stats.depth })
     },
     onSearch: updateSearchCount,
+    onLevel: updateLevelUi,
     onEmpty(empty: boolean) {
       app.classList.toggle('is-empty', empty)
       if (empty) {
         closeSearch()
+        closeNodeMenu()
+        closeExportMenu()
       }
     },
     onLink(url: string) {
@@ -251,6 +389,21 @@ async function boot(): Promise<void> {
       if (shell) {
         void shell.openExternal(url).catch(() => undefined)
       }
+    },
+    onNodeMenu(node: INode | null, x = 0, y = 0) {
+      if (!node) {
+        closeNodeMenu()
+        return
+      }
+      closeExportMenu()
+      menuNode = node
+      el.nodeMenu.hidden = false
+      const rect = el.nodeMenu.getBoundingClientRect()
+      const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))
+      const top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8))
+      el.nodeMenu.style.left = `${left}px`
+      el.nodeMenu.style.top = `${top}px`
+      el.copyBranch.focus({ preventScroll: true })
     }
   }
   const view = new MarkmapView(el.svg, hooks, {
@@ -267,6 +420,8 @@ async function boot(): Promise<void> {
       el.searchInput.select()
       return
     }
+    closeNodeMenu()
+    closeExportMenu()
     el.searchBox.hidden = false
     el.searchOpen.hidden = true
     app.classList.add('is-searching')
@@ -284,7 +439,11 @@ async function boot(): Promise<void> {
     app.classList.remove('is-searching')
     el.searchInput.value = ''
     void view.clearSearch().catch(setError)
-    if (!app.classList.contains('is-empty') && !app.classList.contains('has-error')) {
+    if (
+      !app.classList.contains('is-empty') &&
+      !app.classList.contains('has-error') &&
+      !app.classList.contains('is-searching')
+    ) {
       el.searchOpen.focus({ preventScroll: true })
     }
   }
@@ -339,17 +498,136 @@ async function boot(): Promise<void> {
     el.searchInput.focus()
   })
 
-  // ── Toolbar ───────────────────────────────────────────────────────────────
-  el.collapse.addEventListener('click', () => {
-    void view.collapseToFirstLevel().catch(setError)
-  })
-  el.expand.addEventListener('click', () => {
-    void view.expandAll().catch(setError)
-  })
+  // ── Toolbar: levels, zoom, export ─────────────────────────────────────────
+  for (const [level, button] of levelButtons) {
+    button.addEventListener('click', () => {
+      void view.setExpandLevel(level).catch(setError)
+    })
+  }
   el.zoomOut.addEventListener('click', () => view.zoomOut())
   el.zoomIn.addEventListener('click', () => view.zoomIn())
   el.zoomReset.addEventListener('click', () => view.resetZoom())
   el.fit.addEventListener('click', () => view.fit())
+
+  closeExportMenu = (): void => {
+    el.exportMenu.hidden = true
+    el.exportOpen.setAttribute('aria-expanded', 'false')
+  }
+  const exportMap = async (format: 'png' | 'svg'): Promise<void> => {
+    closeExportMenu()
+    const state = view.exportState()
+    if (!state) {
+      showToast(t('exportEmpty'))
+      return
+    }
+    const files = orca.files
+    if (!files) {
+      showToast(t('exportUnavailable'))
+      return
+    }
+    try {
+      const schemeNow = currentScheme()
+      const background = readCssColor(
+        '--orca-background',
+        schemeNow === 'dark' ? '#101216' : '#ffffff'
+      )
+      let extraCss: string | undefined
+      if (el.svg.querySelector('.katex')) {
+        katexExportCss ??= loadKatexExportCss()
+        extraCss = await katexExportCss
+      }
+      const artifact = buildExportSvg(el.svg, state.bounds, {
+        scheme: schemeNow,
+        background,
+        padding: 28,
+        extraCss
+      })
+      let data: string | ArrayBuffer
+      if (format === 'svg') {
+        data = artifact.svg
+      } else {
+        const png = await svgToPngBlob(artifact.svg, artifact.width, artifact.height)
+        data = await png.arrayBuffer()
+      }
+      const saved = await files.saveAs({
+        suggestedName: exportFileName(state.title, format),
+        mimeType: format === 'svg' ? 'image/svg+xml' : 'image/png',
+        data
+      })
+      if (saved.status === 'saved') {
+        showToast(t(format === 'svg' ? 'exportedSvg' : 'exportedPng'))
+      } else {
+        showToast(t('exportCancelled'))
+      }
+    } catch {
+      showToast(t('exportFailed'))
+    }
+  }
+  el.exportOpen.addEventListener('click', () => {
+    const open = el.exportMenu.hidden
+    closeNodeMenu()
+    if (open) {
+      el.exportMenu.hidden = false
+      el.exportOpen.setAttribute('aria-expanded', 'true')
+      el.exportPng.focus({ preventScroll: true })
+    } else {
+      closeExportMenu()
+    }
+  })
+  el.exportPng.addEventListener('click', () => {
+    void exportMap('png')
+  })
+  el.exportSvg.addEventListener('click', () => {
+    void exportMap('svg')
+  })
+
+  // ── Node context menu: copy branch Markdown / heading path ────────────────
+  closeNodeMenu = (): void => {
+    if (!el.nodeMenu.hidden) {
+      el.nodeMenu.hidden = true
+    }
+    menuNode = null
+  }
+  el.copyBranch.addEventListener('click', () => {
+    const node = menuNode
+    if (!node) {
+      return
+    }
+    const ok = copyText(view.branchMarkdown(node))
+    closeNodeMenu()
+    showToast(t(ok ? 'copiedBranch' : 'copyFailed'))
+  })
+  el.copyPath.addEventListener('click', () => {
+    const node = menuNode
+    if (!node) {
+      return
+    }
+    const ok = copyText(view.headingPath(node))
+    closeNodeMenu()
+    showToast(t(ok ? 'copiedPath' : 'copyFailed'))
+  })
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      const target = event.target as Node | null
+      if (!el.nodeMenu.hidden && target && !el.nodeMenu.contains(target)) {
+        closeNodeMenu()
+      }
+      if (
+        !el.exportMenu.hidden &&
+        target &&
+        !el.exportMenu.contains(target) &&
+        !el.exportOpen.contains(target)
+      ) {
+        closeExportMenu()
+      }
+    },
+    true
+  )
+  window.addEventListener('blur', () => {
+    closeNodeMenu()
+    closeExportMenu()
+  })
 
   window.addEventListener('keydown', (event) => {
     if (event.defaultPrevented) {
@@ -370,7 +648,13 @@ async function boot(): Promise<void> {
       return
     }
     if (event.key === 'Escape') {
-      if (!el.searchBox.hidden) {
+      if (!el.nodeMenu.hidden) {
+        event.preventDefault()
+        closeNodeMenu()
+      } else if (!el.exportMenu.hidden) {
+        event.preventDefault()
+        closeExportMenu()
+      } else if (!el.searchBox.hidden) {
         event.preventDefault()
         closeSearch()
       }
@@ -398,6 +682,16 @@ async function boot(): Promise<void> {
         event.preventDefault()
         openSearch()
         break
+      case '1':
+      case '2':
+      case '3':
+        event.preventDefault()
+        void view.setExpandLevel(Number(event.key) as 1 | 2 | 3).catch(setError)
+        break
+      case '4':
+        event.preventDefault()
+        void view.setExpandLevel('all').catch(setError)
+        break
       default:
         break
     }
@@ -418,6 +712,8 @@ async function boot(): Promise<void> {
       while (pending !== null) {
         const markdown = pending
         pending = null
+        closeNodeMenu()
+        closeExportMenu()
         await view.setMarkdown(markdown)
         clearError()
       }

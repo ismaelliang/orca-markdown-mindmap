@@ -1,10 +1,14 @@
 import { assert, test } from 'orca/testing'
 import type { INode, IPureNode } from './vendor/markmap.js'
 import {
+  applyExpandLevel,
   applyFoldState,
+  branchMarkdown,
   collectFoldState,
   countTree,
+  diffTrees,
   findPath,
+  headingPath,
   htmlToText,
   isEmptyTree,
   labelOf,
@@ -130,4 +134,114 @@ test('unfoldAncestors opens folded parents but leaves the target itself folded',
   assert.equal(a1.payload?.fold, 1, 'target keeps its own fold')
   assert.equal(unfoldAncestors(tree, a1), false, 'second call has nothing to open')
   assert.equal(unfoldAncestors(tree, n('elsewhere')), false)
+})
+
+test('duplicate sibling labels get distinct fold keys', () => {
+  const tree = n('Root', [n('Risk', [n('a')]), n('Risk', [n('b')]), n('Plan')])
+  tree.children[0].payload = { fold: 1 }
+  tree.children[1].payload = { fold: 0 }
+  const saved = collectFoldState(tree)
+  assert.deepEqual([...saved.keys()], ['Root', 'Root\u001fRisk', 'Root\u001fRisk\u001e1'])
+  assert.equal(saved.get('Root\u001fRisk'), 1)
+  assert.equal(saved.get('Root\u001fRisk\u001e1'), 0)
+
+  const next = n('Root', [n('Risk', [n('a')]), n('Risk', [n('b')]), n('Plan')])
+  applyFoldState(next, saved, -1)
+  assert.equal(next.children[0].payload?.fold, 1)
+  assert.equal(next.children[1].payload?.fold, 0)
+})
+
+test('applyExpandLevel folds below the requested branch depth', () => {
+  const make = () => n('Root', [n('A', [n('a1', [n('a1i')])]), n('B', [n('b1')])])
+
+  const l1 = make()
+  applyExpandLevel(l1, 1)
+  assert.equal(l1.payload?.fold, 0)
+  assert.equal(l1.children[0].payload?.fold, 1, 'depth-2 branch folds at level 1')
+  assert.equal(l1.children[1].payload?.fold, 1)
+
+  const l2 = make()
+  applyExpandLevel(l2, 2)
+  assert.equal(l2.children[0].payload?.fold, 0)
+  assert.equal(l2.children[0].children[0].payload?.fold, 1, 'depth-3 branch folds at level 2')
+  assert.equal(l2.children[0].children[0].children[0].payload, undefined, 'leaves carry no fold')
+
+  const l3 = make()
+  applyExpandLevel(l3, 3)
+  assert.equal(l3.children[0].children[0].payload?.fold, 0)
+
+  const all = make()
+  all.payload = { fold: 0 }
+  all.children[0].payload = { fold: 1 }
+  applyExpandLevel(all, 'all')
+  assert.equal(all.children[0].payload?.fold, 0)
+  assert.equal(all.children[0].children[0].payload?.fold, 0)
+})
+
+test('diffTrees reports additions without flagging shifted siblings', () => {
+  const before = n('Root', [n('A', [n('a1')]), n('B')])
+  const after = n('Root', [n('New', [n('n1')]), n('A', [n('a1')]), n('B')])
+  assert.deepEqual(diffTrees(before, after), {
+    added: ['r.0', 'r.0.0'],
+    modified: []
+  })
+  assert.deepEqual(diffTrees(before, before), { added: [], modified: [] })
+})
+
+test('diffTrees pairs edited siblings and finds nested additions', () => {
+  const before = n('Root', [n('A', [n('a1')]), n('B')])
+  const after = n('Root', [n('A renamed', [n('a1'), n('a2')]), n('B')])
+  assert.deepEqual(diffTrees(before, after), {
+    added: ['r.0.1'],
+    modified: ['r.0']
+  })
+})
+
+test('diffTrees flags root edits and formatting-only changes', () => {
+  const before = n('Root', [n('<strong>A</strong>'), n('B')])
+  const after = n('Root 2', [n('A'), n('B')])
+  assert.deepEqual(diffTrees(before, after), {
+    added: [],
+    modified: ['r', 'r.0']
+  })
+})
+
+test('diffTrees treats a reordered sibling as moved, not added', () => {
+  const before = n('Root', [n('A'), n('B')])
+  const after = n('Root', [n('B'), n('A')])
+  assert.deepEqual(diffTrees(before, after), { added: [], modified: ['r.1'] })
+})
+
+test('headingPath lists the label chain from the root', () => {
+  const target = n('a1')
+  const tree = n('Root', [n('A', [target]), n('B')])
+  assert.equal(headingPath(tree, target), 'Root > A > a1')
+  assert.equal(headingPath(tree, n('elsewhere')), 'elsewhere')
+})
+
+test('branchMarkdown slices the original source using node line ranges', () => {
+  const markdown = [
+    '---',
+    'title: Demo',
+    '---',
+    '# Root',
+    '## Alpha',
+    '- one',
+    '## Beta',
+    '- two',
+    '- three'
+  ].join('\n')
+  const alpha = n('Alpha', [n('one')])
+  alpha.payload = { lines: '4,5' }
+  alpha.children[0].payload = { lines: '5,6' }
+  const beta = n('Beta', [n('two'), n('three')])
+  beta.payload = { lines: '6,7' }
+  beta.children[0].payload = { lines: '7,8' }
+  beta.children[1].payload = { lines: '8,9' }
+  assert.equal(branchMarkdown(alpha, markdown), '## Alpha\n- one')
+  assert.equal(branchMarkdown(beta, markdown), '## Beta\n- two\n- three')
+  assert.equal(
+    branchMarkdown(n('No lines', [n('child', [n('leaf')])]), markdown),
+    '# No lines\n- child\n  - leaf'
+  )
 })

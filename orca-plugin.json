@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "markdown-mindmap",
   "name": "MarkBrief for Orca",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Turn the same Markdown your agents read and write into an interactive mind map in Orca ADE: brief at first glance, deep on demand — no second document, lower cognitive load.",
   "author": {
     "name": "Nat Liang",

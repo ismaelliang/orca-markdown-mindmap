@@ -37,6 +37,10 @@ button, input { font: inherit; color: inherit; }
   --mm-search-ring: rgba(217, 119, 6, 0.45);
   --mm-search-current-bg: rgba(59, 130, 246, 0.2);
   --mm-search-current-ring: rgba(37, 99, 235, 0.5);
+  --mm-diff-added: rgba(16, 185, 129, 0.22);
+  --mm-diff-added-ring: rgba(16, 185, 129, 0.65);
+  --mm-diff-modified: rgba(245, 158, 11, 0.24);
+  --mm-diff-modified-ring: rgba(245, 158, 11, 0.7);
   position: relative;
   width: 100vw;
   height: 100vh;
@@ -55,6 +59,10 @@ button, input { font: inherit; color: inherit; }
     --mm-search-ring: color-mix(in srgb, #d97706 45%, transparent);
     --mm-search-current-bg: color-mix(in srgb, var(--mm-primary) 20%, transparent);
     --mm-search-current-ring: color-mix(in srgb, var(--mm-primary) 50%, transparent);
+    --mm-diff-added: color-mix(in srgb, #10b981 24%, transparent);
+    --mm-diff-added-ring: color-mix(in srgb, #10b981 68%, transparent);
+    --mm-diff-modified: color-mix(in srgb, #f59e0b 26%, transparent);
+    --mm-diff-modified-ring: color-mix(in srgb, #f59e0b 72%, transparent);
   }
 }
 .mm-stage { position: absolute; inset: 0; }
@@ -362,6 +370,126 @@ html.dark .mm-app .markmap-foreign .hljs-deletion { color: #ffdcd7; background-c
   pointer-events: none;
 }
 
+/* ── Expand-level control ───────────────────────────────────────────────── */
+.mm-levels {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--orca-muted, rgba(127, 127, 127, 0.1));
+}
+.mm-level {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  min-width: 24px;
+  height: 26px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mm-text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.mm-level-all { padding: 0 7px; }
+.mm-level:hover { background: var(--mm-hover); color: var(--mm-hover-fg); }
+.mm-level.is-active {
+  background: var(--mm-surface);
+  color: var(--mm-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+.mm-level:focus-visible { outline: 2px solid var(--mm-focus); outline-offset: 1px; }
+
+/* ── Popover menus (export, node context menu) and toast ────────────────── */
+.mm-menu {
+  position: fixed;
+  z-index: 6;
+  min-width: 190px;
+  padding: 4px;
+  border: 1px solid var(--mm-border);
+  border-radius: 10px;
+  background: var(--mm-surface);
+  background: color-mix(in srgb, var(--mm-surface) 96%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--mm-shadow);
+}
+.mm-export-menu {
+  position: absolute;
+  top: 52px;
+  right: 12px;
+  z-index: 6;
+  min-width: 148px;
+}
+.mm-node-menu { min-width: 208px; }
+.mm-menu-item {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--orca-foreground, #1f2328);
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mm-menu-item svg { display: block; width: 14px; height: 14px; flex: none; color: var(--mm-text-muted); }
+.mm-menu-item:hover, .mm-menu-item:focus-visible {
+  background: var(--mm-hover);
+  color: var(--mm-hover-fg);
+  outline: none;
+}
+.mm-menu-item:hover svg, .mm-menu-item:focus-visible svg { color: currentColor; }
+.mm-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 52px;
+  z-index: 7;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border: 1px solid var(--mm-border);
+  border-radius: 999px;
+  background: var(--mm-surface);
+  background: color-mix(in srgb, var(--mm-surface) 94%, transparent);
+  box-shadow: var(--mm-shadow);
+  color: var(--orca-foreground, #1f2328);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: mm-toast-in 0.16s ease-out;
+}
+@keyframes mm-toast-in {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* ── Diff pulse for live agent edits ────────────────────────────────────── */
+@keyframes mm-diff-added {
+  0% { background-color: var(--mm-diff-added); box-shadow: 0 0 0 2px var(--mm-diff-added-ring); }
+  55% { background-color: var(--mm-diff-added); box-shadow: 0 0 0 2px var(--mm-diff-added-ring); }
+  100% { background-color: transparent; box-shadow: 0 0 0 2px transparent; }
+}
+@keyframes mm-diff-modified {
+  0% { background-color: var(--mm-diff-modified); box-shadow: 0 0 0 2px var(--mm-diff-modified-ring); }
+  55% { background-color: var(--mm-diff-modified); box-shadow: 0 0 0 2px var(--mm-diff-modified-ring); }
+  100% { background-color: transparent; box-shadow: 0 0 0 2px transparent; }
+}
+
 /* ── Empty and error cards ──────────────────────────────────────────────── */
 .mm-overlay {
   position: absolute;
@@ -453,14 +581,22 @@ html.dark .mm-app .markmap-foreign .hljs-deletion { color: #ffdcd7; background-c
   .mm-search-input { width: 104px; }
   .mm-sep { margin: 0 2px; }
 }
+@media (max-width: 540px) {
+  .mm-level { min-width: 22px; padding: 0 4px; }
+  .mm-level-all { padding: 0 6px; }
+}
 @media (max-width: 450px) {
   .mm-zoom { display: none; }
-  .mm-search-input { width: 76px; }
+  .mm-search-input { width: 64px; }
   .mm-search-count { min-width: 0; }
+  .mm-level { min-width: 21px; padding: 0 3px; height: 24px; }
+  .mm-level-all { padding: 0 5px; }
+  .mm-sep { margin: 0 2px; }
   .mm-overlay { padding: 14px; }
   .mm-card { padding: 18px 18px 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mm-btn, .mm-app .markmap-node > circle { transition: none; }
+  .mm-btn, .mm-app .markmap-node > circle, .mm-level { transition: none; }
+  .mm-toast { animation: none; }
 }
 `

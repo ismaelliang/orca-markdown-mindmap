@@ -6,13 +6,20 @@ import {
   type IMarkmapJSONOptions
 } from './vendor/markmap.js'
 import {
+  applyExpandLevel,
   applyFoldState,
+  branchMarkdown,
   collectFoldState,
   countTree,
+  diffTrees,
+  headingPath,
   isEmptyTree,
   labelOf,
+  ROOT_INDEX,
   searchNodes,
-  unfoldAncestors
+  unfoldAncestors,
+  type ExpandLevel,
+  type TreeDiff
 } from './model.js'
 import { buildMarkmapOptions, type ColorScheme } from './options.js'
 
@@ -36,6 +43,10 @@ export interface ViewHooks {
   onEmpty(empty: boolean): void
   /** A link in a node was clicked; the host opens http(s)/mailto URLs. */
   onLink(url: string): void
+  /** The active expand-level selection changed (toolbar, number keys, manual fold or search). */
+  onLevel(level: ExpandLevel | null): void
+  /** A node was right-clicked (or null to close the menu). Coordinates are viewport pixels. */
+  onNodeMenu(node: INode | null, x?: number, y?: number): void
 }
 
 export interface ViewAppearance {
@@ -67,6 +78,11 @@ export class MarkmapView {
   private empty = true
   private zoomFrame = 0
   private focusToken = 0
+  private markdown = ''
+  private title = 'Mindmap'
+  private activeLevel: ExpandLevel | null = null
+  private readonly diffStyle: HTMLStyleElement
+  private diffTimer = 0
 
   constructor(
     private readonly svg: SVGSVGElement,
@@ -93,7 +109,12 @@ export class MarkmapView {
     this.searchStyle.setAttribute('data-markmap-search', '')
     document.head.append(this.searchStyle)
 
+    this.diffStyle = document.createElement('style')
+    this.diffStyle.setAttribute('data-markmap-diff', '')
+    document.head.append(this.diffStyle)
+
     svg.addEventListener('click', this.handleClick)
+    svg.addEventListener('contextmenu', this.handleContextMenu)
     hooks.onZoom(1)
   }
 
@@ -109,6 +130,7 @@ export class MarkmapView {
 
   /** Transform and render a Markdown document. Keeps folds of branches that still exist. */
   async setMarkdown(markdown: string): Promise<void> {
+    this.hooks.onNodeMenu(null)
     const result = this.transformer.transform(markdown)
     const frontmatter = result.frontmatter?.markmap
     this.frontmatter = frontmatter
@@ -116,20 +138,26 @@ export class MarkmapView {
       this.clear()
       return
     }
+    this.markdown = markdown
 
     this.empty = false
     this.hooks.onEmpty(false)
-    this.hooks.onStats({
-      ...countTree(result.root),
-      title: result.frontmatter?.title?.trim() || labelOf(result.root) || 'Mindmap'
-    })
+    const title = result.frontmatter?.title?.trim() || labelOf(result.root) || 'Mindmap'
+    this.title = title
+    this.hooks.onStats({ ...countTree(result.root), title })
 
+    const previous = this.mm.state.data
+    const diff = previous ? diffTrees(previous, result.root) : null
+    this.setActiveLevel(null)
     const { options, initialExpandLevel } = this.optionsFor(frontmatter)
-    const saved = this.mm.state.data ? collectFoldState(this.mm.state.data) : new Map()
+    const saved = previous ? collectFoldState(previous) : new Map()
     applyFoldState(result.root, saved, initialExpandLevel)
     this.mm.setOptions(options)
     await this.mm.setData(result.root)
     await this.mm.fit()
+    if (diff) {
+      this.showDiffPulse(diff)
+    }
     await this.restoreSearch()
   }
 
@@ -146,6 +174,59 @@ export class MarkmapView {
     const { options } = this.optionsFor(this.frontmatter)
     this.mm.setOptions(options)
     await this.mm.renderData()
+  }
+
+  // ── Diff pulse ────────────────────────────────────────────────────────────
+
+  private indexedStatePaths(root: INode): Map<string, string> {
+    const paths = new Map<string, string>()
+    const visit = (node: INode, indexPath: string): void => {
+      if (node.state?.path) {
+        paths.set(indexPath, node.state.path)
+      }
+      ;(node.children ?? []).forEach((child, index) => visit(child, `${indexPath}.${index}`))
+    }
+    visit(root, ROOT_INDEX)
+    return paths
+  }
+
+  /** Briefly tint nodes that appeared or changed in the latest document update. */
+  private showDiffPulse(diff: TreeDiff): void {
+    window.clearTimeout(this.diffTimer)
+    this.diffStyle.textContent = ''
+    const root = this.mm.state.data
+    if (!root || (diff.added.length === 0 && diff.modified.length === 0)) {
+      return
+    }
+    const paths = this.indexedStatePaths(root)
+    const rules: string[] = []
+    const selector = (statePath: string): string =>
+      `.mm-app .markmap-node[data-path="${statePath}"] .markmap-foreign > div > div`
+    const addRules = (indexPaths: string[], kind: 'added' | 'modified'): void => {
+      for (const indexPath of indexPaths) {
+        const statePath = paths.get(indexPath)
+        if (!statePath) {
+          continue
+        }
+        if (this.reducedMotion) {
+          rules.push(
+            `${selector(statePath)} { background-color: var(--mm-diff-${kind}); box-shadow: 0 0 0 2px var(--mm-diff-${kind}-ring); border-radius: 4px; }`
+          )
+        } else {
+          rules.push(
+            `${selector(statePath)} { animation: mm-diff-${kind} 4200ms ease-out; border-radius: 4px; }`
+          )
+        }
+      }
+    }
+    addRules(diff.added, 'added')
+    addRules(diff.modified, 'modified')
+    this.diffStyle.textContent = rules.join('\n')
+    if (rules.length) {
+      this.diffTimer = window.setTimeout(() => {
+        this.diffStyle.textContent = ''
+      }, 4400)
+    }
   }
 
   // ── Search ────────────────────────────────────────────────────────────────
@@ -271,6 +352,7 @@ export class MarkmapView {
     const token = ++this.focusToken
     if (unfoldAncestors(root, node)) {
       // Let the same render draw the highlight so a folded target animates in once.
+      this.setActiveLevel(null)
       this.mm.state.highlight = node
       await this.mm.renderData()
     } else {
@@ -288,47 +370,25 @@ export class MarkmapView {
 
   // ── Folding ───────────────────────────────────────────────────────────────
 
-  private walk(node: INode, depth: number, visit: (node: INode, depth: number) => void): void {
-    visit(node, depth)
-    for (const child of node.children ?? []) {
-      this.walk(child, depth + 1, visit)
+  private setActiveLevel(level: ExpandLevel | null): void {
+    if (this.activeLevel === level) {
+      return
     }
+    this.activeLevel = level
+    this.hooks.onLevel(level)
   }
 
-  /** Unfold every branch. */
-  async expandAll(): Promise<void> {
+  /**
+   * Show `level` branch levels below the root (1 keeps the root and first-level branches visible,
+   * 2 adds grandchildren, 3 adds great-grandchildren) or 'all' to unfold everything.
+   */
+  async setExpandLevel(level: ExpandLevel): Promise<void> {
     const root = this.mm.state.data
     if (!root) {
       return
     }
-    let changed = false
-    this.walk(root, 1, (node) => {
-      if (node.children?.length && node.payload?.fold) {
-        node.payload = { ...node.payload, fold: 0 }
-        changed = true
-      }
-    })
-    if (!changed) {
-      return
-    }
-    await this.mm.renderData()
-    await this.mm.fit()
-  }
-
-  /** Fold every branch below the first level, leaving the root and its main branches visible. */
-  async collapseToFirstLevel(): Promise<void> {
-    const root = this.mm.state.data
-    if (!root) {
-      return
-    }
-    if (root.payload?.fold) {
-      root.payload = { ...root.payload, fold: 0 }
-    }
-    this.walk(root, 1, (node, depth) => {
-      if (depth >= 2 && node.children?.length && !node.payload?.fold) {
-        node.payload = { ...node.payload, fold: 1 }
-      }
-    })
+    applyExpandLevel(root, level)
+    this.setActiveLevel(level)
     await this.mm.renderData()
     await this.mm.fit()
   }
@@ -361,6 +421,29 @@ export class MarkmapView {
     void this.mm.fit()
   }
 
+  // ── Copy & export helpers ─────────────────────────────────────────────────
+
+  /** Original Markdown source for a node and its descendants. */
+  branchMarkdown(node: INode): string {
+    return branchMarkdown(node, this.markdown)
+  }
+
+  /** Heading chain from the root to a node, joined with " > ". */
+  headingPath(node: INode): string {
+    const root = this.mm.state.data
+    return root ? headingPath(root, node) : labelOf(node)
+  }
+
+  exportState(): {
+    bounds: { x1: number; y1: number; x2: number; y2: number }
+    title: string
+  } | null {
+    if (this.empty || !this.mm.state.data) {
+      return null
+    }
+    return { bounds: { ...this.mm.state.rect }, title: this.title }
+  }
+
   // ── Host event handlers ───────────────────────────────────────────────────
 
   private readonly handleZoom = (k: number): void => {
@@ -375,15 +458,36 @@ export class MarkmapView {
     const target = event.target as Element | null
     const anchor =
       target && typeof target.closest === 'function' ? target.closest('a[href]') : null
-    if (!anchor || !this.svg.contains(anchor)) {
+    if (anchor && this.svg.contains(anchor)) {
+      const href = anchor.getAttribute('href') ?? ''
+      event.preventDefault()
+      event.stopPropagation()
+      if (/^(https?:|mailto:)/i.test(href)) {
+        this.hooks.onLink(href)
+      }
       return
     }
-    const href = anchor.getAttribute('href') ?? ''
-    event.preventDefault()
-    event.stopPropagation()
-    if (/^(https?:|mailto:)/i.test(href)) {
-      this.hooks.onLink(href)
+    // A manual fold/unfold leaves the tree in a state the level buttons no longer describe.
+    const circle =
+      target && typeof target.closest === 'function' ? target.closest('g.markmap-node > circle') : null
+    if (circle && this.svg.contains(circle)) {
+      this.setActiveLevel(null)
     }
+  }
+
+  private readonly handleContextMenu = (event: MouseEvent): void => {
+    const target = event.target as Element | null
+    const group =
+      target && typeof target.closest === 'function' ? target.closest('g.markmap-node') : null
+    if (!group || !this.svg.contains(group)) {
+      return
+    }
+    const data = (group as unknown as { __data__?: INode }).__data__
+    if (!data || !data.state) {
+      return
+    }
+    event.preventDefault()
+    this.hooks.onNodeMenu(data, event.clientX, event.clientY)
   }
 
   private clear(): void {
@@ -391,11 +495,17 @@ export class MarkmapView {
     this.mm.state.data = undefined
     this.mm.state.highlight = undefined
     this.frontmatter = undefined
+    this.markdown = ''
+    this.title = 'Mindmap'
     this.query = ''
     this.matches = []
     this.matchIndex = -1
     this.searchStyle.textContent = ''
+    window.clearTimeout(this.diffTimer)
+    this.diffStyle.textContent = ''
+    this.setActiveLevel(null)
     this.emitSearch()
+    this.hooks.onNodeMenu(null)
     this.hooks.onEmpty(true)
   }
 }
